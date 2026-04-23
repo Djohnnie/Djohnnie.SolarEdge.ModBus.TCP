@@ -23,13 +23,19 @@ public class ModbusClient : IModbusClient
 {
     private const byte UNIT_IDENTIFIER = 1;
 
+    /// <summary>Maximum number of reconnect attempts before an operation throws.</summary>
+    private const int MaxReconnectAttempts = 3;
+
+    /// <summary>Base delay in milliseconds between reconnect attempts (multiplied by attempt number).</summary>
+    private const int ReconnectDelayMs = 500;
+
     private TcpClient? _client;
     private IModbusMaster? _master;
 
     public string IpAddress { get; init; }
     public int Port { get; init; }
     public int ConnectionTimeout { get; init; }
-    public bool IsConnected => _client == null ? false : _client.Connected;
+    public bool IsConnected => _client?.Connected ?? false;
 
     public ModbusClient(string ipAddress, int port, int connectionTimeout = 10000)
     {
@@ -63,10 +69,7 @@ public class ModbusClient : IModbusClient
 
     public async Task<TResult> ReadHoldingRegistersAsync<TResult>(ushort address, CancellationToken cancellationToken = default) where TResult : ModbusType, new()
     {
-        if (!IsConnected)
-        {
-            throw new ModbusClientNotConnectedException();
-        }
+        await EnsureConnectedAsync(cancellationToken);
 
         if (SunspecConsts.SunspecDefinitions.ContainsKey(address))
         {
@@ -79,7 +82,8 @@ public class ModbusClient : IModbusClient
                 Description = sunspecDefinition.Description
             };
 
-            var data = await _master!.ReadHoldingRegistersAsync(UNIT_IDENTIFIER, address, result.Size);
+            var data = await _master!.ReadHoldingRegistersAsync(UNIT_IDENTIFIER, address, result.Size)
+                .WaitAsync(cancellationToken);
             result.SetValue(data);
 
             return result;
@@ -93,7 +97,8 @@ public class ModbusClient : IModbusClient
                 Description = "No description available"
             };
 
-            var data = await _master!.ReadHoldingRegistersAsync(UNIT_IDENTIFIER, address, result.Size);
+            var data = await _master!.ReadHoldingRegistersAsync(UNIT_IDENTIFIER, address, result.Size)
+                .WaitAsync(cancellationToken);
             result.SetValue(data);
 
             return result;
@@ -102,54 +107,93 @@ public class ModbusClient : IModbusClient
 
     public async Task<ushort[]> ReadRawRegistersAsync(ushort startAddress, ushort count, CancellationToken cancellationToken = default)
     {
-        if (!IsConnected)
-        {
-            throw new ModbusClientNotConnectedException();
-        }
+        await EnsureConnectedAsync(cancellationToken);
 
-        return await _master!.ReadHoldingRegistersAsync(UNIT_IDENTIFIER, startAddress, count);
+        return await _master!.ReadHoldingRegistersAsync(UNIT_IDENTIFIER, startAddress, count)
+            .WaitAsync(cancellationToken);
     }
 
     public async Task WriteSingleRegisterAsync(ushort address, ushort value, CancellationToken cancellationToken = default)
     {
-        if (!IsConnected)
-        {
-            throw new ModbusClientNotConnectedException();
-        }
+        await EnsureConnectedAsync(cancellationToken);
 
-        await _master!.WriteSingleRegisterAsync(UNIT_IDENTIFIER, address, value);
+        await _master!.WriteSingleRegisterAsync(UNIT_IDENTIFIER, address, value)
+            .WaitAsync(cancellationToken);
     }
 
     public async Task WriteSingleRegisterAsync(ushort address, uint value, CancellationToken cancellationToken = default)
     {
-        if (!IsConnected)
-        {
-            throw new ModbusClientNotConnectedException();
-        }
+        await EnsureConnectedAsync(cancellationToken);
 
         // SolarEdge devices use little-endian word order for multi-register values
         // (low word first, high word second), consistent with how UInt32/Float32 are read back.
         var bytes = BitConverter.GetBytes(value);
         var data = new ushort[2] { BitConverter.ToUInt16(bytes, 0), BitConverter.ToUInt16(bytes, 2) };
-        await _master!.WriteMultipleRegistersAsync(UNIT_IDENTIFIER, address, data);
+        await _master!.WriteMultipleRegistersAsync(UNIT_IDENTIFIER, address, data)
+            .WaitAsync(cancellationToken);
     }
 
     public async Task WriteSingleRegisterAsync(ushort address, float value, CancellationToken cancellationToken = default)
     {
-        if (!IsConnected)
-        {
-            throw new ModbusClientNotConnectedException();
-        }
+        await EnsureConnectedAsync(cancellationToken);
 
         // SolarEdge devices use little-endian word order for multi-register values
         // (low word first, high word second), consistent with how Float32 values are read back.
         var bytes = BitConverter.GetBytes(value);
         var data = new ushort[2] { BitConverter.ToUInt16(bytes, 0), BitConverter.ToUInt16(bytes, 2) };
-        await _master!.WriteMultipleRegistersAsync(UNIT_IDENTIFIER, address, data);
+        await _master!.WriteMultipleRegistersAsync(UNIT_IDENTIFIER, address, data)
+            .WaitAsync(cancellationToken);
     }
 
     public void Dispose()
     {
         Disconnect();
+    }
+
+    // -------------------------------------------------------------------------
+    // Reconnect logic
+    // -------------------------------------------------------------------------
+
+    /// <summary>
+    /// Ensures the client is connected before an operation.
+    /// If the connection has been lost, attempts to reconnect up to
+    /// <see cref="MaxReconnectAttempts"/> times with linear back-off before throwing
+    /// <see cref="ModbusClientNotConnectedException"/>.
+    /// </summary>
+    private async Task EnsureConnectedAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (IsConnected)
+            return;
+
+        // Clean up any stale connection state before attempting to reconnect.
+        Disconnect();
+
+        Exception? lastException = null;
+
+        for (int attempt = 1; attempt <= MaxReconnectAttempts; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                await ConnectAsync(cancellationToken);
+                return;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                lastException = ex;
+
+                if (attempt < MaxReconnectAttempts)
+                    await Task.Delay(ReconnectDelayMs * attempt, cancellationToken);
+            }
+        }
+
+        throw new ModbusClientNotConnectedException(lastException);
     }
 }
