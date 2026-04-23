@@ -1,120 +1,120 @@
-﻿using Djohnnie.SolarEdge.ModBus.TCP.Types;
+using Djohnnie.SolarEdge.ModBus.TCP.Types;
 
 namespace Djohnnie.SolarEdge.ModBus.TCP.Constants;
 
 public static class SunspecConsts
 {
-    public static ushort C_Manufacturer = 40004;
-    public static ushort C_Model = 40020;
-    public static ushort C_Version = 40044;
-    public static ushort C_SerialNumber = 40052;
-    public static ushort C_DeviceAddress = 40068;
+    public const ushort C_Manufacturer = 40004;
+    public const ushort C_Model = 40020;
+    public const ushort C_Version = 40044;
+    public const ushort C_SerialNumber = 40052;
+    public const ushort C_DeviceAddress = 40068;
 
-    public static ushort C_SunSpec_DID = 40069;
-    public static ushort C_SunSpec_Length = 40070;
-    public static ushort I_AC_Current = 40071;
-    public static ushort I_AC_CurrentA = 40072;
-    public static ushort I_AC_CurrentB = 40073;
-    public static ushort I_AC_CurrentC = 40074;
-    public static ushort I_AC_Current_SF = 40075;
-    public static ushort I_AC_VoltageAB = 40076;
-    public static ushort I_AC_VoltageBC = 40077;
-    public static ushort I_AC_VoltageCA = 40078;
-    public static ushort I_AC_VoltageAN = 40079;
-    public static ushort I_AC_VoltageBN = 40080;
-    public static ushort I_AC_VoltageCN = 40081;
-    public static ushort I_AC_Voltage_SF = 40082;
-    public static ushort I_AC_Power = 40083;
-    public static ushort I_AC_Power_SF = 40084;
-    public static ushort I_AC_Frequency = 40085;
-    public static ushort I_AC_Frequency_SF = 40086;
-    public static ushort I_AC_VA = 40087;
-    public static ushort I_AC_VA_SF = 40088;
-    public static ushort I_AC_VAR = 40089;
-    public static ushort I_AC_VAR_SF = 40090;
-    public static ushort I_AC_PF = 40091;
-    public static ushort I_AC_PF_SF = 40092;
-    public static ushort I_AC_Energy_WH = 40093;
-    public static ushort I_AC_Energy_WH_SF = 40095;
-    public static ushort I_DC_Current = 40096;
-    public static ushort I_DC_Current_SF = 40097;
-    public static ushort I_DC_Voltage = 40098;
-    public static ushort I_DC_Voltage_SF = 40099;
-    public static ushort I_DC_Power = 40100;
-    public static ushort I_DC_Power_SF = 40101;
-    public static ushort I_Temp_Sink = 40103;
-    public static ushort I_Temp_SF = 40106;
-    public static ushort I_Status = 40107;
-    public static ushort I_Status_Vendor = 40108;
+    public const ushort C_SunSpec_DID = 40069;
+    public const ushort C_SunSpec_Length = 40070;
+    public const ushort I_AC_Current = 40071;
+    public const ushort I_AC_CurrentA = 40072;
+    public const ushort I_AC_CurrentB = 40073;
+    public const ushort I_AC_CurrentC = 40074;
+    public const ushort I_AC_Current_SF = 40075;
+    public const ushort I_AC_VoltageAB = 40076;
+    public const ushort I_AC_VoltageBC = 40077;
+    public const ushort I_AC_VoltageCA = 40078;
+    public const ushort I_AC_VoltageAN = 40079;
+    public const ushort I_AC_VoltageBN = 40080;
+    public const ushort I_AC_VoltageCN = 40081;
+    public const ushort I_AC_Voltage_SF = 40082;
+    public const ushort I_AC_Power = 40083;
+    public const ushort I_AC_Power_SF = 40084;
+    public const ushort I_AC_Frequency = 40085;
+    public const ushort I_AC_Frequency_SF = 40086;
+    public const ushort I_AC_VA = 40087;
+    public const ushort I_AC_VA_SF = 40088;
+    public const ushort I_AC_VAR = 40089;
+    public const ushort I_AC_VAR_SF = 40090;
+    public const ushort I_AC_PF = 40091;
+    public const ushort I_AC_PF_SF = 40092;
+    public const ushort I_AC_Energy_WH = 40093;
+    public const ushort I_AC_Energy_WH_SF = 40095;
+    public const ushort I_DC_Current = 40096;
+    public const ushort I_DC_Current_SF = 40097;
+    public const ushort I_DC_Voltage = 40098;
+    public const ushort I_DC_Voltage_SF = 40099;
+    public const ushort I_DC_Power = 40100;
+    public const ushort I_DC_Power_SF = 40101;
+    public const ushort I_Temp_Sink = 40103;
+    public const ushort I_Temp_SF = 40106;
+    public const ushort I_Status = 40107;
+    public const ushort I_Status_Vendor = 40108;
 
-    public static ushort M1_AC_Power = 40206;
-    public static ushort M1_AC_Power_SF = 40210;
+    public const ushort M1_AC_Power = 40206;
+    public const ushort M1_AC_Power_SF = 40210;
 
-    public static ushort ExportControlMode = 0xE000;
-    public static ushort ExportControlLimitMode = 0xE001;
-    public static ushort ExportControlSiteLimit = 0xE002;
-    public static ushort ExternalProductionMaxPower = 0xE012;
+    public const ushort ExportControlMode = 0xE000;
+    public const ushort ExportControlLimitMode = 0xE001;
+    public const ushort ExportControlSiteLimit = 0xE002;
+    public const ushort ExternalProductionMaxPower = 0xE012;
 
-    public static ushort AdvancedPwrControlEn = 0xF142;
-    public static ushort ReactivePwrConfig = 0xF104;
+    public const ushort AdvancedPwrControlEn = 0xF142;
+    public const ushort ReactivePwrConfig = 0xF104;
 
-    public static ushort Storage_Control_Mode = 0xE004;
-    public static ushort Storage_AC_Charge_Policy = 0xE005;
-    public static ushort Storage_AC_Charge_Limit = 0xE006;
-    public static ushort Storage_Backup_Reserved_Setting = 0xE008;
-    public static ushort Storage_Charge_Discharge_Default_Mode = 0xE00A;
-    public static ushort Remote_Control_Command_Timeout = 0xE00B;
-    public static ushort Remote_Control_Command_Mode = 0xE00D;
-    public static ushort Remote_Control_Charge_Limit = 0xE00E;
-    public static ushort Remote_Control_Command_Discharge_Limit = 0xE010;
+    public const ushort Storage_Control_Mode = 0xE004;
+    public const ushort Storage_AC_Charge_Policy = 0xE005;
+    public const ushort Storage_AC_Charge_Limit = 0xE006;
+    public const ushort Storage_Backup_Reserved_Setting = 0xE008;
+    public const ushort Storage_Charge_Discharge_Default_Mode = 0xE00A;
+    public const ushort Remote_Control_Command_Timeout = 0xE00B;
+    public const ushort Remote_Control_Command_Mode = 0xE00D;
+    public const ushort Remote_Control_Charge_Limit = 0xE00E;
+    public const ushort Remote_Control_Command_Discharge_Limit = 0xE010;
 
-    public static ushort Battery_1_Manufacturer_Name = 0xE100;
-    public static ushort Battery_1_Model = 0xE110;
-    public static ushort Battery_1_Firmware_Version = 0xE120;
-    public static ushort Battery_1_Serial_Number = 0xE130;
-    public static ushort Battery_1_Device_ID = 0xE140;
-    public static ushort Battery_1_Rated_Energy = 0xE142;
-    public static ushort Battery_1_Max_Charge_Continues_Power = 0xE144;
-    public static ushort Battery_1_Max_Discharge_Continues_Power = 0xE146;
-    public static ushort Battery_1_Max_Charge_Peak_Power = 0xE148;
-    public static ushort Battery_1_Max_Discharge_Peak_Power = 0xE14A;
-    public static ushort Battery_1_Average_Temperature = 0xE16C;
-    public static ushort Battery_1_Max_Temperature = 0xE16E;
-    public static ushort Battery_1_Instantaneous_Voltage = 0xE170;
-    public static ushort Battery_1_Instantaneous_Current = 0xE172;
-    public static ushort Battery_1_Instantaneous_Power = 0xE174;
-    public static ushort Battery_1_Lifetime_Export_Energy_Counter = 0xE176;
-    public static ushort Battery_1_Lifetime_Import_Energy_Counter = 0xE17A;
-    public static ushort Battery_1_Max_Energy = 0xE17E;
-    public static ushort Battery_1_Available_Energy = 0xE180;
-    public static ushort Battery_1_State_of_Health = 0xE182;
-    public static ushort Battery_1_State_of_Energy = 0xE184;
-    public static ushort Battery_1_Status = 0xE186;
-    public static ushort Battery_1_Status_Internal = 0xE188;
+    public const ushort Battery_1_Manufacturer_Name = 0xE100;
+    public const ushort Battery_1_Model = 0xE110;
+    public const ushort Battery_1_Firmware_Version = 0xE120;
+    public const ushort Battery_1_Serial_Number = 0xE130;
+    public const ushort Battery_1_Device_ID = 0xE140;
+    public const ushort Battery_1_Rated_Energy = 0xE142;
+    public const ushort Battery_1_Max_Charge_Continues_Power = 0xE144;
+    public const ushort Battery_1_Max_Discharge_Continues_Power = 0xE146;
+    public const ushort Battery_1_Max_Charge_Peak_Power = 0xE148;
+    public const ushort Battery_1_Max_Discharge_Peak_Power = 0xE14A;
+    public const ushort Battery_1_Average_Temperature = 0xE16C;
+    public const ushort Battery_1_Max_Temperature = 0xE16E;
+    public const ushort Battery_1_Instantaneous_Voltage = 0xE170;
+    public const ushort Battery_1_Instantaneous_Current = 0xE172;
+    public const ushort Battery_1_Instantaneous_Power = 0xE174;
+    public const ushort Battery_1_Lifetime_Export_Energy_Counter = 0xE176;
+    public const ushort Battery_1_Lifetime_Import_Energy_Counter = 0xE17A;
+    public const ushort Battery_1_Max_Energy = 0xE17E;
+    public const ushort Battery_1_Available_Energy = 0xE180;
+    public const ushort Battery_1_State_of_Health = 0xE182;
+    public const ushort Battery_1_State_of_Energy = 0xE184;
+    public const ushort Battery_1_Status = 0xE186;
+    public const ushort Battery_1_Status_Internal = 0xE188;
 
-    public static ushort Battery_2_Manufacturer_Name = 0xE200;
-    public static ushort Battery_2_Model = 0xE210;
-    public static ushort Battery_2_Firmware_Version = 0xE220;
-    public static ushort Battery_2_Serial_Number = 0xE230;
-    public static ushort Battery_2_Device_ID = 0xE240;
-    public static ushort Battery_2_Rated_Energy = 0xE242;
-    public static ushort Battery_2_Max_Charge_Continues_Power = 0xE244;
-    public static ushort Battery_2_Max_Discharge_Continues_Power = 0xE246;
-    public static ushort Battery_2_Max_Charge_Peak_Power = 0xE248;
-    public static ushort Battery_2_Max_Discharge_Peak_Power = 0xE24A;
-    public static ushort Battery_2_Average_Temperature = 0xE26C;
-    public static ushort Battery_2_Max_Temperature = 0xE26E;
-    public static ushort Battery_2_Instantaneous_Voltage = 0xE270;
-    public static ushort Battery_2_Instantaneous_Current = 0xE272;
-    public static ushort Battery_2_Instantaneous_Power = 0xE274;
-    public static ushort Battery_2_Lifetime_Export_Energy_Counter = 0xE276;
-    public static ushort Battery_2_Lifetime_Import_Energy_Counter = 0xE27A;
-    public static ushort Battery_2_Max_Energy = 0xE27E;
-    public static ushort Battery_2_Available_Energy = 0xE280;
-    public static ushort Battery_2_State_of_Health = 0xE282;
-    public static ushort Battery_2_State_of_Energy = 0xE284;
-    public static ushort Battery_2_Status = 0xE286;
-    public static ushort Battery_2_Status_Internal = 0xE288;
+    public const ushort Battery_2_Manufacturer_Name = 0xE200;
+    public const ushort Battery_2_Model = 0xE210;
+    public const ushort Battery_2_Firmware_Version = 0xE220;
+    public const ushort Battery_2_Serial_Number = 0xE230;
+    public const ushort Battery_2_Device_ID = 0xE240;
+    public const ushort Battery_2_Rated_Energy = 0xE242;
+    public const ushort Battery_2_Max_Charge_Continues_Power = 0xE244;
+    public const ushort Battery_2_Max_Discharge_Continues_Power = 0xE246;
+    public const ushort Battery_2_Max_Charge_Peak_Power = 0xE248;
+    public const ushort Battery_2_Max_Discharge_Peak_Power = 0xE24A;
+    public const ushort Battery_2_Average_Temperature = 0xE26C;
+    public const ushort Battery_2_Max_Temperature = 0xE26E;
+    public const ushort Battery_2_Instantaneous_Voltage = 0xE270;
+    public const ushort Battery_2_Instantaneous_Current = 0xE272;
+    public const ushort Battery_2_Instantaneous_Power = 0xE274;
+    public const ushort Battery_2_Lifetime_Export_Energy_Counter = 0xE276;
+    public const ushort Battery_2_Lifetime_Import_Energy_Counter = 0xE27A;
+    public const ushort Battery_2_Max_Energy = 0xE27E;
+    public const ushort Battery_2_Available_Energy = 0xE280;
+    public const ushort Battery_2_State_of_Health = 0xE282;
+    public const ushort Battery_2_State_of_Energy = 0xE284;
+    public const ushort Battery_2_Status = 0xE286;
+    public const ushort Battery_2_Status_Internal = 0xE288;
 
 
 
@@ -204,7 +204,7 @@ public static class SunspecConsts
         { Battery_1_Lifetime_Import_Energy_Counter, new SunspecDefinition { Name = nameof(Battery_1_Lifetime_Import_Energy_Counter), Address = Battery_1_Lifetime_Import_Energy_Counter, Size = 4, Type = typeof(Types.UInt64), Units = "Wh", Description = "Battery 1 Lifetime Import Energy Counter" } },
         { Battery_1_Max_Energy, new SunspecDefinition { Name = nameof(Battery_1_Max_Energy), Address = Battery_1_Max_Energy, Size = 2, Type = typeof(Float32), Units = "Wh", Description = "Battery 1 Max Energy" } },
         { Battery_1_Available_Energy, new SunspecDefinition { Name = nameof(Battery_1_Available_Energy), Address = Battery_1_Available_Energy, Size = 2, Type = typeof(Float32), Units = "Wh", Description = "Battery 1 Available Energy" } },
-        { Battery_1_State_of_Health, new SunspecDefinition { Name = nameof(Battery_1_Instantaneous_Power), Address = Battery_1_State_of_Health, Size = 2, Type = typeof(Float32), Units = "%", Description = "Battery 1 State of Health (SOH)" } },
+        { Battery_1_State_of_Health, new SunspecDefinition { Name = nameof(Battery_1_State_of_Health), Address = Battery_1_State_of_Health, Size = 2, Type = typeof(Float32), Units = "%", Description = "Battery 1 State of Health (SOH)" } },
         { Battery_1_State_of_Energy, new SunspecDefinition { Name = nameof(Battery_1_State_of_Energy), Address = Battery_1_State_of_Energy, Size = 2, Type = typeof(Float32), Units = "%", Description = "Battery 1 State of Energy (SOE)" } },
         { Battery_1_Status, new SunspecDefinition { Name = nameof(Battery_1_Status), Address = Battery_1_Status, Size = 2, Type = typeof(Types.UInt32), Description = "Battery 1 Status" } },
         { Battery_1_Status_Internal, new SunspecDefinition { Name = nameof(Battery_1_Status_Internal), Address = Battery_1_Status_Internal, Size = 2, Type = typeof(Types.UInt32), Description = "Battery 1 Status Internal" } },
@@ -228,7 +228,7 @@ public static class SunspecConsts
         { Battery_2_Lifetime_Import_Energy_Counter, new SunspecDefinition { Name = nameof(Battery_2_Lifetime_Import_Energy_Counter), Address = Battery_2_Lifetime_Import_Energy_Counter, Size = 4, Type = typeof(Types.UInt64), Units = "Wh", Description = "Battery 2 Lifetime Import Energy Counter" } },
         { Battery_2_Max_Energy, new SunspecDefinition { Name = nameof(Battery_2_Max_Energy), Address = Battery_2_Max_Energy, Size = 2, Type = typeof(Float32), Units = "Wh", Description = "Battery 2 Max Energy" } },
         { Battery_2_Available_Energy, new SunspecDefinition { Name = nameof(Battery_2_Available_Energy), Address = Battery_2_Available_Energy, Size = 2, Type = typeof(Float32), Units = "Wh", Description = "Battery 2 Available Energy" } },
-        { Battery_2_State_of_Health, new SunspecDefinition { Name = nameof(Battery_2_Instantaneous_Power), Address = Battery_2_State_of_Health, Size = 2, Type = typeof(Float32), Units = "%", Description = "Battery 2 State of Health (SOH)" } },
+        { Battery_2_State_of_Health, new SunspecDefinition { Name = nameof(Battery_2_State_of_Health), Address = Battery_2_State_of_Health, Size = 2, Type = typeof(Float32), Units = "%", Description = "Battery 2 State of Health (SOH)" } },
         { Battery_2_State_of_Energy, new SunspecDefinition { Name = nameof(Battery_2_State_of_Energy), Address = Battery_2_State_of_Energy, Size = 2, Type = typeof(Float32), Units = "%", Description = "Battery 2 State of Energy (SOE)" } },
         { Battery_2_Status, new SunspecDefinition { Name = nameof(Battery_2_Status), Address = Battery_2_Status, Size = 2, Type = typeof(Types.UInt32), Description = "Battery 2 Status" } },
         { Battery_2_Status_Internal, new SunspecDefinition { Name = nameof(Battery_2_Status_Internal), Address = Battery_2_Status_Internal, Size = 2, Type = typeof(Types.UInt32), Description = "Battery 2 Status Internal" } },

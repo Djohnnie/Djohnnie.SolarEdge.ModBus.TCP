@@ -1,0 +1,478 @@
+using Djohnnie.SolarEdge.ModBus.TCP;
+using Djohnnie.SolarEdge.ModBus.TCP.Constants;
+using Djohnnie.SolarEdge.ModBus.TCP.TestConsole.Registry;
+using Djohnnie.SolarEdge.ModBus.TCP.Types;
+using Spectre.Console;
+using System.Reflection;
+
+namespace Djohnnie.SolarEdge.ModBus.TCP.TestConsole;
+
+/// <summary>
+/// Spectre.Console interactive shell for the SolarEdge MODBUS TCP library.
+/// Navigates register groups via nested selection menus and supports both
+/// reading (single or all) and writing (with enum or numeric prompts).
+/// </summary>
+public sealed class AppShell
+{
+    private static readonly MethodInfo _readMethod =
+        typeof(IModbusClient).GetMethod(nameof(IModbusClient.ReadHoldingRegistersAsync))!;
+
+    private readonly string _ip;
+    private readonly int _port;
+    private ModbusClient? _client;
+
+    public AppShell(string ip, int port)
+    {
+        _ip = ip;
+        _port = port;
+    }
+
+    // =========================================================================
+    // Entry point
+    // =========================================================================
+
+    public async Task RunAsync()
+    {
+        ShowBanner();
+
+        if (!await ConnectAsync())
+        {
+            AnsiConsole.MarkupLine("[red]Could not connect. Exiting.[/]");
+            return;
+        }
+
+        await MainMenuLoopAsync();
+
+        _client?.Disconnect();
+        _client?.Dispose();
+        AnsiConsole.MarkupLine("\n[dim]Disconnected. Goodbye![/]");
+    }
+
+    // =========================================================================
+    // Connection
+    // =========================================================================
+
+    private async Task<bool> ConnectAsync()
+    {
+        _client = new ModbusClient(_ip, _port);
+
+        bool success = false;
+
+        await AnsiConsole.Status()
+            .Spinner(Spinner.Known.Dots)
+            .SpinnerStyle(Style.Parse("green"))
+            .StartAsync($"Connecting to [yellow]{_ip}:{_port}[/]…", async ctx =>
+            {
+                try
+                {
+                    await _client.ConnectAsync();
+                    ctx.Status("[green]Connected![/]");
+                    success = true;
+                }
+                catch (Exception ex)
+                {
+                    ctx.Status($"[red]Failed: {ex.Message}[/]");
+                }
+            });
+
+        if (success)
+            AnsiConsole.MarkupLine($"[green]✓[/] Connected to [yellow]{_ip}:{_port}[/]\n");
+        else
+            AnsiConsole.MarkupLine($"[red]✗[/] Could not reach [yellow]{_ip}:{_port}[/]\n");
+
+        return success;
+    }
+
+    // =========================================================================
+    // Main menu
+    // =========================================================================
+
+    private async Task MainMenuLoopAsync()
+    {
+        while (true)
+        {
+            AnsiConsole.Write(new Rule("[bold]Register Groups[/]").RuleStyle("grey").LeftJustified());
+
+            var choices = RegisterRegistry.Groups
+                .Select(g => $"{g.Name}  [dim]{(g.HasWritable ? "R/W" : "R")}[/]")
+                .Append("[dim]Exit[/]")
+                .ToList();
+
+            var selection = AnsiConsole.Prompt(
+                new SelectionPrompt<string>()
+                    .Title("Select a [green]register group[/] to explore:")
+                    .PageSize(12)
+                    .HighlightStyle(Style.Parse("green bold"))
+                    .AddChoices(choices));
+
+            if (selection.StartsWith("[dim]Exit[/]"))
+                break;
+
+            var index = choices.IndexOf(selection);
+            var group = RegisterRegistry.Groups[index];
+            await GroupMenuLoopAsync(group);
+        }
+    }
+
+    // =========================================================================
+    // Group submenu
+    // =========================================================================
+
+    private async Task GroupMenuLoopAsync(RegisterGroup group)
+    {
+        while (true)
+        {
+            AnsiConsole.WriteLine();
+            AnsiConsole.Write(new Rule($"[bold]{Markup.Escape(group.Name)}[/]").RuleStyle("blue").LeftJustified());
+            AnsiConsole.MarkupLine($"[dim]{Markup.Escape(group.Description)}[/]\n");
+
+            var options = new List<string> { "Read all registers", "Read a specific register" };
+            if (group.HasWritable)
+                options.Add("Write a register");
+            options.Add("< Back");
+
+            var choice = AnsiConsole.Prompt(
+                new SelectionPrompt<string>()
+                    .Title("What would you like to do?")
+                    .HighlightStyle(Style.Parse("blue bold"))
+                    .AddChoices(options));
+
+            switch (choice)
+            {
+                case "Read all registers":
+                    await ReadAllRegistersAsync(group);
+                    break;
+                case "Read a specific register":
+                    await ReadSingleRegisterAsync(group);
+                    break;
+                case "Write a register":
+                    await WriteRegisterAsync(group);
+                    break;
+                default:
+                    return;
+            }
+        }
+    }
+
+    // =========================================================================
+    // Read – all registers in the group
+    // =========================================================================
+
+    private async Task ReadAllRegistersAsync(RegisterGroup group)
+    {
+        AnsiConsole.WriteLine();
+        var results = new List<(RegisterEntry Entry, ModbusType? Value, string? Error)>();
+
+        await AnsiConsole.Status()
+            .Spinner(Spinner.Known.Dots)
+            .SpinnerStyle(Style.Parse("blue"))
+            .StartAsync($"Reading {group.Entries.Count} register(s)…", async ctx =>
+            {
+                foreach (var entry in group.Entries)
+                {
+                    var def = GetDefinition(entry);
+                    ctx.Status($"Reading [yellow]{Markup.Escape(def?.Name ?? $"0x{entry.Address:X4}")}[/]…");
+                    try
+                    {
+                        var value = await ExecuteReadAsync(entry);
+                        results.Add((entry, value, null));
+                    }
+                    catch (Exception ex)
+                    {
+                        results.Add((entry, null, ex.Message));
+                    }
+                }
+            });
+
+        var table = new Table()
+            .Border(TableBorder.Rounded)
+            .BorderStyle(Style.Parse("grey"))
+            .AddColumn(new TableColumn("[bold]Address[/]").Centered())
+            .AddColumn(new TableColumn("[bold]Name[/]"))
+            .AddColumn(new TableColumn("[bold]Value[/]").RightAligned())
+            .AddColumn(new TableColumn("[bold]Units[/]").Centered())
+            .AddColumn(new TableColumn("[bold]Description[/]"));
+
+        foreach (var (entry, value, error) in results)
+        {
+            var def = GetDefinition(entry);
+            var addrHex = $"0x{entry.Address:X4}";
+            var name = def?.Name ?? "?";
+            var units = def?.Units ?? "";
+            var desc = TruncateDescription(def?.Description ?? "");
+
+            if (error is not null)
+            {
+                table.AddRow(
+                    $"[grey]{addrHex}[/]",
+                    $"[grey]{Markup.Escape(name)}[/]",
+                    $"[red]{Markup.Escape(error)}[/]",
+                    "",
+                    "");
+            }
+            else
+            {
+                var displayValue = FormatValue(value);
+                table.AddRow(
+                    $"[grey]{addrHex}[/]",
+                    Markup.Escape(name),
+                    $"[yellow]{Markup.Escape(displayValue)}[/]",
+                    $"[dim]{Markup.Escape(units)}[/]",
+                    $"[dim]{Markup.Escape(desc)}[/]");
+            }
+        }
+
+        AnsiConsole.Write(table);
+        PressAnyKey();
+    }
+
+    // =========================================================================
+    // Read – single register
+    // =========================================================================
+
+    private async Task ReadSingleRegisterAsync(RegisterGroup group)
+    {
+        AnsiConsole.WriteLine();
+        var entry = PromptSelectRegister("Select the register to [green]read[/]:", group, writableOnly: false);
+        if (entry is null) return;
+
+        ModbusType? result = null;
+        string? error = null;
+
+        await AnsiConsole.Status()
+            .Spinner(Spinner.Known.Dots)
+            .SpinnerStyle(Style.Parse("green"))
+            .StartAsync("Reading…", async _ =>
+            {
+                try { result = await ExecuteReadAsync(entry); }
+                catch (Exception ex) { error = ex.Message; }
+            });
+
+        var def = GetDefinition(entry);
+
+        AnsiConsole.WriteLine();
+        if (error is not null)
+        {
+            AnsiConsole.Write(new Panel($"[red]{Markup.Escape(error)}[/]")
+                .Header($"[red]Error – {Markup.Escape(def?.Name ?? "?")}[/]")
+                .BorderStyle(Style.Parse("red")));
+        }
+        else
+        {
+            var lines = new List<string>
+            {
+                $"[bold]Address:[/] [yellow]0x{entry.Address:X4}[/]  ([dim]{entry.Address}[/])",
+                $"[bold]Value:[/]   [green]{Markup.Escape(FormatValue(result))}[/]" +
+                    (string.IsNullOrEmpty(def?.Units) ? "" : $"  [dim]{Markup.Escape(def.Units)}[/]"),
+            };
+            if (!string.IsNullOrEmpty(def?.Description))
+                lines.Add($"\n[dim]{Markup.Escape(def.Description)}[/]");
+
+            AnsiConsole.Write(new Panel(string.Join("\n", lines))
+                .Header($"[bold]{Markup.Escape(def?.Name ?? "?")}[/]")
+                .BorderStyle(Style.Parse("green")));
+        }
+
+        PressAnyKey();
+    }
+
+    // =========================================================================
+    // Write – single register
+    // =========================================================================
+
+    private async Task WriteRegisterAsync(RegisterGroup group)
+    {
+        AnsiConsole.WriteLine();
+        var entry = PromptSelectRegister("Select the register to [yellow]write[/]:", group, writableOnly: true);
+        if (entry is null) return;
+
+        var def = GetDefinition(entry);
+        AnsiConsole.WriteLine();
+        AnsiConsole.MarkupLine($"Writing [bold]{Markup.Escape(def?.Name ?? "?")}[/]  " +
+            $"[grey](0x{entry.Address:X4}  {(string.IsNullOrEmpty(def?.Units) ? "" : Markup.Escape(def.Units))})[/]");
+
+        if (!string.IsNullOrEmpty(def?.Description))
+            AnsiConsole.MarkupLine($"[dim]{Markup.Escape(def.Description)}[/]");
+        AnsiConsole.WriteLine();
+
+        object? writeValue = null;
+
+        if (entry.EnumType is not null)
+        {
+            // Show selectable enum choices
+            var enumValues = Enum.GetValues(entry.EnumType).Cast<object>().ToList();
+            var labels = enumValues.Select(v => $"{(int)v}  {v}").ToList();
+
+            var selected = AnsiConsole.Prompt(
+                new SelectionPrompt<string>()
+                    .Title("Select a [yellow]value[/]:")
+                    .HighlightStyle(Style.Parse("yellow bold"))
+                    .AddChoices(labels));
+
+            var rawInt = int.Parse(selected.Split(' ')[0].Trim());
+            writeValue = entry.WriteAs switch
+            {
+                WriteType.UShort => (object)(ushort)rawInt,
+                WriteType.UInt => (object)(uint)rawInt,
+                WriteType.Float => (object)(float)rawInt,
+                _ => (object)(ushort)rawInt
+            };
+        }
+        else
+        {
+            var prompt = entry.WriteAs switch
+            {
+                WriteType.UShort => new TextPrompt<string>("Enter [yellow]UInt16[/] value (0–65535):")
+                    .Validate(s => ushort.TryParse(s, out _)
+                        ? ValidationResult.Success()
+                        : ValidationResult.Error("[red]Please enter a whole number between 0 and 65535.[/]")),
+                WriteType.UInt => new TextPrompt<string>("Enter [yellow]UInt32[/] value:")
+                    .Validate(s => uint.TryParse(s, out _)
+                        ? ValidationResult.Success()
+                        : ValidationResult.Error("[red]Please enter a non-negative whole number.[/]")),
+                _ => new TextPrompt<string>("Enter [yellow]Float32[/] value:")
+                    .Validate(s => float.TryParse(s, System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out _)
+                        ? ValidationResult.Success()
+                        : ValidationResult.Error("[red]Please enter a valid decimal number (e.g. 1500 or 0.5).[/]")),
+            };
+
+            var raw = AnsiConsole.Prompt(prompt);
+            writeValue = entry.WriteAs switch
+            {
+                WriteType.UShort => (object)ushort.Parse(raw),
+                WriteType.UInt => (object)uint.Parse(raw),
+                _ => (object)float.Parse(raw, System.Globalization.CultureInfo.InvariantCulture),
+            };
+        }
+
+        AnsiConsole.WriteLine();
+        AnsiConsole.MarkupLine($"About to write [yellow]{Markup.Escape(writeValue!.ToString()!)}[/] " +
+            $"to [bold]{Markup.Escape(def?.Name ?? "?")}[/]  [grey](0x{entry.Address:X4})[/]");
+
+        if (!AnsiConsole.Confirm("Confirm write?", defaultValue: false))
+        {
+            AnsiConsole.MarkupLine("[dim]Write cancelled.[/]");
+            return;
+        }
+
+        string? error = null;
+
+        await AnsiConsole.Status()
+            .Spinner(Spinner.Known.Dots)
+            .SpinnerStyle(Style.Parse("yellow"))
+            .StartAsync("Writing…", async _ =>
+            {
+                try { await ExecuteWriteAsync(entry, writeValue); }
+                catch (Exception ex) { error = ex.Message; }
+            });
+
+        if (error is not null)
+            AnsiConsole.MarkupLine($"\n[red]✗ Write failed:[/] {Markup.Escape(error)}");
+        else
+            AnsiConsole.MarkupLine($"\n[green]✓ Write successful.[/]");
+
+        PressAnyKey();
+    }
+
+    // =========================================================================
+    // MODBUS execution helpers
+    // =========================================================================
+
+    private async Task<ModbusType> ExecuteReadAsync(RegisterEntry entry)
+    {
+        var def = GetDefinition(entry)
+            ?? throw new InvalidOperationException($"No SunSpec definition found for address 0x{entry.Address:X4}.");
+
+        var method = _readMethod.MakeGenericMethod(def.Type);
+        var task = (Task)method.Invoke(_client!, [entry.Address, CancellationToken.None])!;
+        await task.ConfigureAwait(false);
+        return (ModbusType)((dynamic)task).Result;
+    }
+
+    private async Task ExecuteWriteAsync(RegisterEntry entry, object value)
+    {
+        switch (entry.WriteAs)
+        {
+            case WriteType.UShort:
+                await _client!.WriteSingleRegisterAsync(entry.Address, (ushort)value);
+                break;
+            case WriteType.UInt:
+                await _client!.WriteSingleRegisterAsync(entry.Address, (uint)value);
+                break;
+            case WriteType.Float:
+                await _client!.WriteSingleRegisterAsync(entry.Address, (float)value);
+                break;
+        }
+    }
+
+    // =========================================================================
+    // UI helpers
+    // =========================================================================
+
+    private static RegisterEntry? PromptSelectRegister(string title, RegisterGroup group, bool writableOnly)
+    {
+        var entries = writableOnly ? group.Entries.Where(e => e.Writable).ToList() : group.Entries.ToList();
+        var labels = entries.Select(e =>
+        {
+            var def = GetDefinition(e);
+            var suffix = (e.Writable && !writableOnly) ? " [dim](R/W)[/]" : "";
+            var units = string.IsNullOrEmpty(def?.Units) ? "" : $" [dim][[{Markup.Escape(def.Units)}]][/]";
+            var desc = def?.Description ?? "";
+            if (desc.Length > 50) desc = desc[..47] + "…";
+            var descPart = string.IsNullOrEmpty(desc) ? "" : $"  [grey]{Markup.Escape(desc)}[/]";
+            return $"[grey]0x{e.Address:X4}[/]  {Markup.Escape(def?.Name ?? "?")}{units}{suffix}{descPart}";
+        }).Append("< Cancel").ToList();
+
+        var selected = AnsiConsole.Prompt(
+            new SelectionPrompt<string>()
+                .Title(title)
+                .PageSize(14)
+                .HighlightStyle(Style.Parse("green bold"))
+                .AddChoices(labels));
+
+        if (selected == "< Cancel") return null;
+
+        var idx = labels.IndexOf(selected);
+        return entries[idx];
+    }
+
+    private static SunspecDefinition? GetDefinition(RegisterEntry entry) =>
+        SunspecConsts.SunspecDefinitions.TryGetValue(entry.Address, out var def) ? def : null;
+
+    private static string FormatValue(ModbusType? value)
+    {
+        if (value is null) return "(null)";
+        // ModbusType.ToString() already provides a sensible representation for all subtypes
+        return value.ToString() ?? "(null)";
+    }
+
+    private static string TruncateDescription(string desc, int maxLen = 60) =>
+        desc.Length <= maxLen ? desc : desc[..maxLen].TrimEnd() + "…";
+
+    private void PressAnyKey()
+    {
+        AnsiConsole.WriteLine();
+        AnsiConsole.MarkupLine("[dim]Press any key to continue…[/]");
+        Console.ReadKey(intercept: true);
+        ShowBanner();
+    }
+
+    // =========================================================================
+    // Banner
+    // =========================================================================
+
+    private void ShowBanner()
+    {
+        AnsiConsole.Clear();
+        AnsiConsole.Write(
+            new FigletText("SolarEdge MODBUS")
+                .Color(Color.Gold1));
+
+        AnsiConsole.Write(new Rule("[bold]MODBUS TCP Interactive Console[/]").RuleStyle("grey"));
+        AnsiConsole.MarkupLine($"  Target: [yellow]{_ip}:{_port}[/]  |  " +
+            $"Library: [dim]Djohnnie.SolarEdge.ModBus.TCP[/]");
+        AnsiConsole.Write(new Rule().RuleStyle("grey"));
+        AnsiConsole.WriteLine();
+    }
+}

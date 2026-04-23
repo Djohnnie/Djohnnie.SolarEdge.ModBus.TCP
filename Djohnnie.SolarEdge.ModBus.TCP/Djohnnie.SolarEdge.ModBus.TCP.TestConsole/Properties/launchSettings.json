@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "Djohnnie.SolarEdge.ModBus.TCP.TestConsole": {
+      "commandName": "Project",
+      "commandLineArgs": "--ip 192.168.10.201 --port 1502"
+    }
+  }
+}

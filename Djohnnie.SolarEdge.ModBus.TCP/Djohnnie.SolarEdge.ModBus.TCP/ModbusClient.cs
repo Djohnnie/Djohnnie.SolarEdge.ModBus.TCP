@@ -9,16 +9,21 @@ namespace Djohnnie.SolarEdge.ModBus.TCP;
 
 public interface IModbusClient : IDisposable
 {
-    public Task Connect();
-    public void Disconnect();
+    bool IsConnected { get; }
+    void Disconnect();
+    Task ConnectAsync(CancellationToken cancellationToken = default);
+    Task<TResult> ReadHoldingRegistersAsync<TResult>(ushort address, CancellationToken cancellationToken = default) where TResult : ModbusType, new();
+    Task WriteSingleRegisterAsync(ushort address, ushort value, CancellationToken cancellationToken = default);
+    Task WriteSingleRegisterAsync(ushort address, uint value, CancellationToken cancellationToken = default);
+    Task WriteSingleRegisterAsync(ushort address, float value, CancellationToken cancellationToken = default);
 }
 
 public class ModbusClient : IModbusClient
 {
     private const byte UNIT_IDENTIFIER = 1;
 
-    private TcpClient _client;
-    private IModbusMaster _master;
+    private TcpClient? _client;
+    private IModbusMaster? _master;
 
     public string IpAddress { get; init; }
     public int Port { get; init; }
@@ -32,7 +37,7 @@ public class ModbusClient : IModbusClient
         ConnectionTimeout = connectionTimeout;
     }
 
-    public async Task Connect()
+    public async Task ConnectAsync(CancellationToken cancellationToken = default)
     {
         if (!IsConnected)
         {
@@ -41,7 +46,7 @@ public class ModbusClient : IModbusClient
                 ReceiveTimeout = ConnectionTimeout,
                 SendTimeout = ConnectionTimeout,
             };
-            await _client.ConnectAsync(IpAddress, Port);
+            await _client.ConnectAsync(IpAddress, Port, cancellationToken);
             var factory = new ModbusFactory();
             _master = factory.CreateMaster(_client);
         }
@@ -49,64 +54,87 @@ public class ModbusClient : IModbusClient
 
     public void Disconnect()
     {
-        _master.Dispose();
-        _client.Dispose();
+        _master?.Dispose();
+        _master = null;
+        _client?.Dispose();
+        _client = null;
     }
 
-    public async Task<TResult> ReadHoldingRegisters<TResult>(ushort address) where TResult : ModbusType, new()
+    public async Task<TResult> ReadHoldingRegistersAsync<TResult>(ushort address, CancellationToken cancellationToken = default) where TResult : ModbusType, new()
     {
         if (!IsConnected)
         {
             throw new ModbusClientNotConnectedException();
         }
 
-        var sunspecDefinition = SunspecConsts.SunspecDefinitions[address];
-
-        var result = new TResult()
+        if (SunspecConsts.SunspecDefinitions.ContainsKey(address))
         {
-            Address = address,
-            Name = sunspecDefinition.Name,
-            Description = sunspecDefinition.Description
-        };
+            var sunspecDefinition = SunspecConsts.SunspecDefinitions[address];
 
-        var data = await _master.ReadHoldingRegistersAsync(UNIT_IDENTIFIER, address, result.Size);
-        result.SetValue(data);
+            var result = new TResult()
+            {
+                Address = address,
+                Name = sunspecDefinition.Name,
+                Description = sunspecDefinition.Description
+            };
 
-        return result;
+            var data = await _master!.ReadHoldingRegistersAsync(UNIT_IDENTIFIER, address, result.Size);
+            result.SetValue(data);
+
+            return result;
+        }
+        else
+        {
+            var result = new TResult()
+            {
+                Address = address,
+                Name = "Unknown",
+                Description = "No description available"
+            };
+
+            var data = await _master!.ReadHoldingRegistersAsync(UNIT_IDENTIFIER, address, result.Size);
+            result.SetValue(data);
+
+            return result;
+        }
     }
 
-    public async Task WriteSingleRegister(ushort address, ushort value)
+    public async Task WriteSingleRegisterAsync(ushort address, ushort value, CancellationToken cancellationToken = default)
     {
         if (!IsConnected)
         {
             throw new ModbusClientNotConnectedException();
         }
 
-        await _master.WriteSingleRegisterAsync(UNIT_IDENTIFIER, address, value);
+        await _master!.WriteSingleRegisterAsync(UNIT_IDENTIFIER, address, value);
     }
 
-    public async Task WriteSingleRegister(ushort address, uint value)
+    public async Task WriteSingleRegisterAsync(ushort address, uint value, CancellationToken cancellationToken = default)
     {
         if (!IsConnected)
         {
             throw new ModbusClientNotConnectedException();
         }
 
+        // SolarEdge devices use little-endian word order for multi-register values
+        // (low word first, high word second), consistent with how UInt32/Float32 are read back.
         var bytes = BitConverter.GetBytes(value);
         var data = new ushort[2] { BitConverter.ToUInt16(bytes, 0), BitConverter.ToUInt16(bytes, 2) };
-        await _master.WriteMultipleRegistersAsync(UNIT_IDENTIFIER, address, data);
+        await _master!.WriteMultipleRegistersAsync(UNIT_IDENTIFIER, address, data);
     }
 
-    public async Task WriteSingleRegister(ushort address, float value)
+    public async Task WriteSingleRegisterAsync(ushort address, float value, CancellationToken cancellationToken = default)
     {
         if (!IsConnected)
         {
             throw new ModbusClientNotConnectedException();
         }
 
+        // SolarEdge devices use little-endian word order for multi-register values
+        // (low word first, high word second), consistent with how Float32 values are read back.
         var bytes = BitConverter.GetBytes(value);
         var data = new ushort[2] { BitConverter.ToUInt16(bytes, 0), BitConverter.ToUInt16(bytes, 2) };
-        await _master.WriteMultipleRegistersAsync(UNIT_IDENTIFIER, address, data);
+        await _master!.WriteMultipleRegistersAsync(UNIT_IDENTIFIER, address, data);
     }
 
     public void Dispose()

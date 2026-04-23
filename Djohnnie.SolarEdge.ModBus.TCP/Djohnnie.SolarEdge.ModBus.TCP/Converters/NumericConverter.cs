@@ -18,6 +18,9 @@ internal static class NumericConverter
 
     internal static void SetValue(this Types.Acc32 result, Span<ushort> data)
     {
+        // Acc32 accumulator registers arrive in big-endian word order (high word first).
+        // NOTE: UInt32 and Float32 registers from SolarEdge arrive in little-endian word order
+        // (low word first). Both read and write paths for those types use this reversed order.
         var value = ModbusUtility.GetUInt32(data[0], data[1]);
         result.SetValue(value);
     }
@@ -46,12 +49,4 @@ internal static class NumericConverter
         result.SetValue(value);
     }
 
-    public static ulong GetUInt32(ushort highOrderValue, ushort lowOrderValue)
-    {
-        byte[] value = BitConverter.GetBytes(lowOrderValue)
-            .Concat(BitConverter.GetBytes(highOrderValue))
-            .ToArray();
-
-        return BitConverter.ToUInt64(value, 0);
-    }
 }
