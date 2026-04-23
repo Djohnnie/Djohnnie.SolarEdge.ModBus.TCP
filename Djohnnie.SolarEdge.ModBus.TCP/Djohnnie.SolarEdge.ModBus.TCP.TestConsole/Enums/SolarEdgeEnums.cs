@@ -69,3 +69,55 @@ public enum ReactivePwrConfig
     QU = 3,
     QP = 4
 }
+
+/// <summary>
+/// Inverter operating status (register I_Status, 0x9CA9).
+/// Values 1–8 as defined in the SunSpec SolarEdge implementation technical note.
+/// </summary>
+public enum InverterStatus
+{
+    Off = 1,
+    Sleeping = 2,
+    GridMonitoringWakeUp = 3,
+    ProducingPower = 4,
+    ProductionCurtailed = 5,
+    ShuttingDown = 6,
+    Fault = 7,
+    MaintenanceSetup = 8
+}
+
+/// <summary>
+/// DC input operating state for a single Synergy (MPPT) unit
+/// (registers MPPT_0_DCSt / MPPT_1_DCSt / MPPT_2_DCSt).
+/// Values follow the SunSpec Model 160 DCSt field definition.
+/// </summary>
+public enum MpptDcInputStatus
+{
+    Off = 1,
+    Sleeping = 2,
+    Starting = 3,
+    Mppt = 4,
+    Throttled = 5,
+    ShuttingDown = 6,
+    Fault = 7,
+    Standby = 8
+}
+
+/// <summary>
+/// Battery status bitmask (registers Battery_1_Status 0xE186 / Battery_2_Status 0xE286).
+/// Each bit represents an independent status condition; multiple bits may be set simultaneously.
+/// </summary>
+[Flags]
+public enum BatteryStatusFlags : uint
+{
+    None = 0,
+    Off = 1 << 0,
+    Standby = 1 << 1,
+    Init = 1 << 2,
+    Charge = 1 << 3,
+    Discharge = 1 << 4,
+    FullyCharged = 1 << 5,
+    Waiting = 1 << 6,
+    Idle = 1 << 8,
+    ProtectiveStandby = 1 << 9
+}

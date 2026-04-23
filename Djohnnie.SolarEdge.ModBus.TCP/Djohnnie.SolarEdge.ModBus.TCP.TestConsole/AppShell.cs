@@ -225,7 +225,7 @@ public sealed class AppShell
             }
             else
             {
-                var displayValue = FormatValue(value);
+                var displayValue = FormatValue(value, entry);
                 table.AddRow(
                     $"[grey]{addrHex}[/]",
                     Markup.Escape(name),
@@ -275,7 +275,7 @@ public sealed class AppShell
             var lines = new List<string>
             {
                 $"[bold]Address:[/] [yellow]0x{entry.Address:X4}[/]  ([dim]{entry.Address}[/])",
-                $"[bold]Value:[/]   [green]{Markup.Escape(FormatValue(result))}[/]" +
+                $"[bold]Value:[/]   [green]{Markup.Escape(FormatValue(result, entry))}[/]" +
                     (string.IsNullOrEmpty(def?.Units) ? "" : $"  [dim]{Markup.Escape(def.Units)}[/]"),
             };
             if (!string.IsNullOrEmpty(def?.Description))
@@ -462,11 +462,25 @@ public sealed class AppShell
     private static SunspecDefinition? GetDefinition(RegisterEntry entry) =>
         SunspecConsts.SunspecDefinitions.TryGetValue(entry.Address, out var def) ? def : null;
 
-    private static string FormatValue(ModbusType? value)
+    private static string FormatValue(ModbusType? value, RegisterEntry? entry = null)
     {
         if (value is null) return "(null)";
-        // ModbusType.ToString() already provides a sensible representation for all subtypes
-        return value.ToString() ?? "(null)";
+        var raw = value.ToString() ?? "(null)";
+
+        if (entry?.EnumType is { } enumType && ulong.TryParse(raw, out var numeric))
+        {
+            try
+            {
+                var enumVal = Enum.ToObject(enumType, numeric);
+                var label = enumVal.ToString()!;
+                return Attribute.IsDefined(enumType, typeof(FlagsAttribute))
+                    ? $"{label} (0x{numeric:X})"
+                    : $"{label} ({numeric})";
+            }
+            catch { /* fall through to raw */ }
+        }
+
+        return raw;
     }
 
     private static string TruncateDescription(string desc, int maxLen = 60) =>

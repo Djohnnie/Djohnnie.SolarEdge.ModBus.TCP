@@ -79,7 +79,7 @@ public static class RegisterRegistry
             new(SunspecConsts.I_Temp_Amb),
             new(SunspecConsts.I_Temp_Module),
             new(SunspecConsts.I_Temp_SF),
-            new(SunspecConsts.I_Status),
+            new(SunspecConsts.I_Status, enumType: typeof(InverterStatus)),
             new(SunspecConsts.I_Status_Vendor),
             new(SunspecConsts.I_Event_1),
             new(SunspecConsts.I_Event_1_Vendor),
@@ -169,7 +169,7 @@ public static class RegisterRegistry
             new(SunspecConsts.Battery_1_Available_Energy),
             new(SunspecConsts.Battery_1_State_of_Health),
             new(SunspecConsts.Battery_1_State_of_Energy),
-            new(SunspecConsts.Battery_1_Status),
+            new(SunspecConsts.Battery_1_Status, enumType: typeof(BatteryStatusFlags)),
             new(SunspecConsts.Battery_1_Status_Internal),
         ]);
 
@@ -201,7 +201,7 @@ public static class RegisterRegistry
             new(SunspecConsts.Battery_2_Available_Energy),
             new(SunspecConsts.Battery_2_State_of_Health),
             new(SunspecConsts.Battery_2_State_of_Energy),
-            new(SunspecConsts.Battery_2_Status),
+            new(SunspecConsts.Battery_2_Status, enumType: typeof(BatteryStatusFlags)),
             new(SunspecConsts.Battery_2_Status_Internal),
         ]);
 
@@ -229,7 +229,7 @@ public static class RegisterRegistry
             new(SunspecConsts.MPPT_0_DCWH),
             new(SunspecConsts.MPPT_0_Tms),
             new(SunspecConsts.MPPT_0_Tmp),
-            new(SunspecConsts.MPPT_0_DCSt),
+            new(SunspecConsts.MPPT_0_DCSt, enumType: typeof(MpptDcInputStatus)),
             new(SunspecConsts.MPPT_0_DCEvt),
             new(SunspecConsts.MPPT_1_ID),
             new(SunspecConsts.MPPT_1_IDStr),
@@ -239,7 +239,7 @@ public static class RegisterRegistry
             new(SunspecConsts.MPPT_1_DCWH),
             new(SunspecConsts.MPPT_1_Tms),
             new(SunspecConsts.MPPT_1_Tmp),
-            new(SunspecConsts.MPPT_1_DCSt),
+            new(SunspecConsts.MPPT_1_DCSt, enumType: typeof(MpptDcInputStatus)),
             new(SunspecConsts.MPPT_1_DCEvt),
             new(SunspecConsts.MPPT_2_ID),
             new(SunspecConsts.MPPT_2_IDStr),
@@ -249,7 +249,7 @@ public static class RegisterRegistry
             new(SunspecConsts.MPPT_2_DCWH),
             new(SunspecConsts.MPPT_2_Tms),
             new(SunspecConsts.MPPT_2_Tmp),
-            new(SunspecConsts.MPPT_2_DCSt),
+            new(SunspecConsts.MPPT_2_DCSt, enumType: typeof(MpptDcInputStatus)),
             new(SunspecConsts.MPPT_2_DCEvt),
         ]);
 
