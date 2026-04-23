@@ -1,5 +1,6 @@
 using Djohnnie.SolarEdge.ModBus.TCP;
 using Djohnnie.SolarEdge.ModBus.TCP.Constants;
+using Djohnnie.SolarEdge.ModBus.TCP.Model;
 using Djohnnie.SolarEdge.ModBus.TCP.TestConsole.Registry;
 using Djohnnie.SolarEdge.ModBus.TCP.Types;
 using Spectre.Console;
@@ -163,26 +164,38 @@ public sealed class AppShell
         AnsiConsole.WriteLine();
         var results = new List<(RegisterEntry Entry, ModbusType? Value, string? Error)>();
 
+        // Collect definitions for this group, then read in optimised batches.
+        var definitions = group.Entries
+            .Select(e => GetDefinition(e))
+            .Where(d => d is not null)
+            .Select(d => d!)
+            .ToList();
+
+        BatchResult? batchResult = null;
+
         await AnsiConsole.Status()
             .Spinner(Spinner.Known.Dots)
             .SpinnerStyle(Style.Parse("blue"))
-            .StartAsync($"Reading {group.Entries.Count} register(s)…", async ctx =>
+            .StartAsync($"Reading {group.Entries.Count} register(s) in batches…", async ctx =>
             {
-                foreach (var entry in group.Entries)
-                {
-                    var def = GetDefinition(entry);
-                    ctx.Status($"Reading [yellow]{Markup.Escape(def?.Name ?? $"0x{entry.Address:X4}")}[/]…");
-                    try
-                    {
-                        var value = await ExecuteReadAsync(entry);
-                        results.Add((entry, value, null));
-                    }
-                    catch (Exception ex)
-                    {
-                        results.Add((entry, null, ex.Message));
-                    }
-                }
+                var reader = new BatchReader(_client!);
+                batchResult = await reader.ReadBatchAsync(definitions);
             });
+
+        foreach (var entry in group.Entries)
+        {
+            var def = GetDefinition(entry);
+            if (def is null)
+            {
+                results.Add((entry, null, "No definition found"));
+                continue;
+            }
+
+            if (batchResult!.TryGet<ModbusType>(def.Address, out var value))
+                results.Add((entry, value, null));
+            else
+                results.Add((entry, null, batchResult.GetError(def.Address)?.Message ?? "Not returned"));
+        }
 
         var table = new Table()
             .Border(TableBorder.Rounded)
@@ -313,6 +326,7 @@ public sealed class AppShell
             writeValue = entry.WriteAs switch
             {
                 WriteType.UShort => (object)(ushort)rawInt,
+                WriteType.Short  => (object)(short)rawInt,
                 WriteType.UInt => (object)(uint)rawInt,
                 WriteType.Float => (object)(float)rawInt,
                 _ => (object)(ushort)rawInt
@@ -326,6 +340,10 @@ public sealed class AppShell
                     .Validate(s => ushort.TryParse(s, out _)
                         ? ValidationResult.Success()
                         : ValidationResult.Error("[red]Please enter a whole number between 0 and 65535.[/]")),
+                WriteType.Short => new TextPrompt<string>("Enter [yellow]Int16[/] value (-32768–32767):")
+                    .Validate(s => short.TryParse(s, out _)
+                        ? ValidationResult.Success()
+                        : ValidationResult.Error("[red]Please enter a signed whole number between -32768 and 32767.[/]")),
                 WriteType.UInt => new TextPrompt<string>("Enter [yellow]UInt32[/] value:")
                     .Validate(s => uint.TryParse(s, out _)
                         ? ValidationResult.Success()
@@ -341,6 +359,7 @@ public sealed class AppShell
             writeValue = entry.WriteAs switch
             {
                 WriteType.UShort => (object)ushort.Parse(raw),
+                WriteType.Short  => (object)short.Parse(raw),
                 WriteType.UInt => (object)uint.Parse(raw),
                 _ => (object)float.Parse(raw, System.Globalization.CultureInfo.InvariantCulture),
             };
@@ -396,6 +415,9 @@ public sealed class AppShell
         {
             case WriteType.UShort:
                 await _client!.WriteSingleRegisterAsync(entry.Address, (ushort)value);
+                break;
+            case WriteType.Short:
+                await _client!.WriteSingleRegisterAsync(entry.Address, (ushort)(short)value);
                 break;
             case WriteType.UInt:
                 await _client!.WriteSingleRegisterAsync(entry.Address, (uint)value);

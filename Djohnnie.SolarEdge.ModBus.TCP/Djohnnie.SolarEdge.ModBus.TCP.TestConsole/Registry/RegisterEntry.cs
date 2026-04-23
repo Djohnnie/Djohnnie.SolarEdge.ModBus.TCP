@@ -3,7 +3,7 @@ namespace Djohnnie.SolarEdge.ModBus.TCP.TestConsole.Registry;
 /// <summary>
 /// How the register value is serialised on the wire when writing.
 /// </summary>
-public enum WriteType { UShort, UInt, Float }
+public enum WriteType { UShort, Short, UInt, Float }
 
 /// <summary>
 /// Describes a single MODBUS holding register that the console app can read (and optionally write).

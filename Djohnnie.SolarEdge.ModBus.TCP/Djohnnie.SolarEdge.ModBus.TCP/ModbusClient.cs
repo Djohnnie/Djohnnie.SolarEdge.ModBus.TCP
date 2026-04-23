@@ -12,6 +12,7 @@ public interface IModbusClient : IDisposable
     bool IsConnected { get; }
     void Disconnect();
     Task ConnectAsync(CancellationToken cancellationToken = default);
+    Task<ushort[]> ReadRawRegistersAsync(ushort startAddress, ushort count, CancellationToken cancellationToken = default);
     Task<TResult> ReadHoldingRegistersAsync<TResult>(ushort address, CancellationToken cancellationToken = default) where TResult : ModbusType, new();
     Task WriteSingleRegisterAsync(ushort address, ushort value, CancellationToken cancellationToken = default);
     Task WriteSingleRegisterAsync(ushort address, uint value, CancellationToken cancellationToken = default);
@@ -97,6 +98,16 @@ public class ModbusClient : IModbusClient
 
             return result;
         }
+    }
+
+    public async Task<ushort[]> ReadRawRegistersAsync(ushort startAddress, ushort count, CancellationToken cancellationToken = default)
+    {
+        if (!IsConnected)
+        {
+            throw new ModbusClientNotConnectedException();
+        }
+
+        return await _master!.ReadHoldingRegistersAsync(UNIT_IDENTIFIER, startAddress, count);
     }
 
     public async Task WriteSingleRegisterAsync(ushort address, ushort value, CancellationToken cancellationToken = default)
