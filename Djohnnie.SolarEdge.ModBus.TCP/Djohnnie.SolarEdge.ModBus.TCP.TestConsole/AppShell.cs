@@ -21,6 +21,7 @@ public sealed class AppShell
     private readonly string _ip;
     private readonly int _port;
     private ModbusClient? _client;
+    private SolarEdgeClient? _sdkClient;
 
     public AppShell(string ip, int port)
     {
@@ -46,6 +47,7 @@ public sealed class AppShell
 
         _client?.Disconnect();
         _client?.Dispose();
+        _sdkClient = null;
         AnsiConsole.MarkupLine("\n[dim]Disconnected. Goodbye![/]");
     }
 
@@ -68,6 +70,7 @@ public sealed class AppShell
                 {
                     await _client.ConnectAsync();
                     ctx.Status("[green]Connected![/]");
+                    _sdkClient = new SolarEdgeClient(_client!, new BatchReader(_client!));
                     success = true;
                 }
                 catch (Exception ex)
@@ -92,24 +95,34 @@ public sealed class AppShell
     {
         while (true)
         {
-            AnsiConsole.Write(new Rule("[bold]Register Groups[/]").RuleStyle("grey").LeftJustified());
+            AnsiConsole.Write(new Rule("[bold]Main Menu[/]").RuleStyle("grey").LeftJustified());
+
+            const string sdkEntry = "SDK Data Models  [dim]⚡[/]";
 
             var choices = RegisterRegistry.Groups
                 .Select(g => $"{g.Name}  [dim]{(g.HasWritable ? "R/W" : "R")}[/]")
+                .Prepend(sdkEntry)
                 .Append("[dim]Exit[/]")
                 .ToList();
 
             var selection = AnsiConsole.Prompt(
                 new SelectionPrompt<string>()
-                    .Title("Select a [green]register group[/] to explore:")
-                    .PageSize(12)
+                    .Title("Select a [green]menu[/] to explore:")
+                    .PageSize(14)
                     .HighlightStyle(Style.Parse("green bold"))
                     .AddChoices(choices));
 
             if (selection.StartsWith("[dim]Exit[/]"))
                 break;
 
-            var index = choices.IndexOf(selection);
+            if (selection == sdkEntry)
+            {
+                await SdkMenuLoopAsync();
+                continue;
+            }
+
+            // Offset by 1 because we prepended the SDK entry.
+            var index = choices.IndexOf(selection) - 1;
             var group = RegisterRegistry.Groups[index];
             await GroupMenuLoopAsync(group);
         }
@@ -390,6 +403,202 @@ public sealed class AppShell
             AnsiConsole.MarkupLine($"\n[red]✗ Write failed:[/] {Markup.Escape(error)}");
         else
             AnsiConsole.MarkupLine($"\n[green]✓ Write successful.[/]");
+
+        PressAnyKey();
+    }
+
+    // =========================================================================
+    // SDK Data Models menu
+    // =========================================================================
+
+    private async Task SdkMenuLoopAsync()
+    {
+        while (true)
+        {
+            AnsiConsole.WriteLine();
+            AnsiConsole.Write(new Rule("[bold]SDK Data Models[/]").RuleStyle("green").LeftJustified());
+            AnsiConsole.MarkupLine("[dim]Reads typed model data via SolarEdgeClient — scale factors applied internally.[/]\n");
+
+            var choice = AnsiConsole.Prompt(
+                new SelectionPrompt<string>()
+                    .Title("Select a [green]model[/] to fetch:")
+                    .HighlightStyle(Style.Parse("green bold"))
+                    .AddChoices(
+                        "Inverter Common Data",
+                        "Inverter Measurements",
+                        "Meter Data",
+                        "Battery 1 Data",
+                        "Battery 2 Data",
+                        "< Back"));
+
+            switch (choice)
+            {
+                case "Inverter Common Data":    await ShowInverterCommonDataAsync();    break;
+                case "Inverter Measurements":   await ShowInverterMeasurementsAsync();  break;
+                case "Meter Data":              await ShowMeterDataAsync();             break;
+                case "Battery 1 Data":          await ShowBatteryDataAsync(1);          break;
+                case "Battery 2 Data":          await ShowBatteryDataAsync(2);          break;
+                default:                        return;
+            }
+        }
+    }
+
+    private async Task ShowInverterCommonDataAsync()
+    {
+        InverterCommonData? data = null;
+
+        await AnsiConsole.Status()
+            .Spinner(Spinner.Known.Dots)
+            .SpinnerStyle(Style.Parse("green"))
+            .StartAsync("Reading Inverter Common Data…", async _ =>
+                data = await _sdkClient!.GetInverterCommonDataAsync());
+
+        PrintModelTable("Inverter Common Data", data!.HasErrors, new[]
+        {
+            ("SunSpec ID",     data.SunSpecId?.ToString("X8") ?? NullLabel, ""),
+            ("Manufacturer",   data.Manufacturer ?? NullLabel, ""),
+            ("Model",          data.Model ?? NullLabel, ""),
+            ("Version",        data.Version ?? NullLabel, ""),
+            ("Serial Number",  data.SerialNumber ?? NullLabel, ""),
+            ("Device Address", data.DeviceAddress?.ToString() ?? NullLabel, ""),
+        });
+    }
+
+    private async Task ShowInverterMeasurementsAsync()
+    {
+        InverterMeasurements? data = null;
+
+        await AnsiConsole.Status()
+            .Spinner(Spinner.Known.Dots)
+            .SpinnerStyle(Style.Parse("green"))
+            .StartAsync("Reading Inverter Measurements…", async _ =>
+                data = await _sdkClient!.GetInverterMeasurementsAsync());
+
+        PrintModelTable("Inverter Measurements", data!.HasErrors, new[]
+        {
+            ("AC Current",           FormatNullable(data.AcCurrentA),      "A"),
+            ("AC Current Phase A",   FormatNullable(data.AcCurrentPhaseA), "A"),
+            ("AC Current Phase B",   FormatNullable(data.AcCurrentPhaseB), "A"),
+            ("AC Current Phase C",   FormatNullable(data.AcCurrentPhaseC), "A"),
+            ("AC Voltage A-B",       FormatNullable(data.AcVoltageAB),     "V"),
+            ("AC Voltage B-C",       FormatNullable(data.AcVoltageBC),     "V"),
+            ("AC Voltage C-A",       FormatNullable(data.AcVoltageCA),     "V"),
+            ("AC Voltage A-N",       FormatNullable(data.AcVoltageAN),     "V"),
+            ("AC Voltage B-N",       FormatNullable(data.AcVoltageBN),     "V"),
+            ("AC Voltage C-N",       FormatNullable(data.AcVoltageCN),     "V"),
+            ("AC Power",             FormatNullable(data.AcPowerW),        "W"),
+            ("AC Frequency",         FormatNullable(data.AcFrequencyHz),   "Hz"),
+            ("Apparent Power",       FormatNullable(data.ApparentPowerVA), "VA"),
+            ("Reactive Power",       FormatNullable(data.ReactivePowerVAR),"VAR"),
+            ("Power Factor",         FormatNullable(data.PowerFactor),     "%"),
+            ("Lifetime Energy",      FormatNullable(data.LifetimeEnergyWh),"Wh"),
+            ("DC Current",           FormatNullable(data.DcCurrentA),      "A"),
+            ("DC Voltage",           FormatNullable(data.DcVoltageV),      "V"),
+            ("DC Power",             FormatNullable(data.DcPowerW),        "W"),
+            ("Heat Sink Temp",       FormatNullable(data.HeatSinkTemperatureC), "°C"),
+            ("Ambient Temp",         FormatNullable(data.AmbientTemperatureC),  "°C"),
+            ("Module Temp",          FormatNullable(data.ModuleTemperatureC),   "°C"),
+            ("Status",               data.Status?.ToString() ?? NullLabel,        ""),
+            ("Vendor Status",        data.VendorStatus?.ToString("X4") ?? NullLabel, ""),
+        });
+    }
+
+    private async Task ShowMeterDataAsync()
+    {
+        MeterData? data = null;
+
+        await AnsiConsole.Status()
+            .Spinner(Spinner.Known.Dots)
+            .SpinnerStyle(Style.Parse("green"))
+            .StartAsync("Reading Meter Data…", async _ =>
+                data = await _sdkClient!.GetMeterDataAsync());
+
+        PrintModelTable("Meter Data", data!.HasErrors, new[]
+        {
+            ("AC Power", FormatNullable(data.AcPowerW), "W"),
+        });
+    }
+
+    private async Task ShowBatteryDataAsync(int batteryIndex)
+    {
+        BatteryData? data = null;
+
+        await AnsiConsole.Status()
+            .Spinner(Spinner.Known.Dots)
+            .SpinnerStyle(Style.Parse("green"))
+            .StartAsync($"Reading Battery {batteryIndex} Data…", async _ =>
+                data = await _sdkClient!.GetBatteryDataAsync(batteryIndex));
+
+        PrintModelTable($"Battery {batteryIndex} Data", data!.HasErrors, new[]
+        {
+            ("Manufacturer",             data.ManufacturerName ?? NullLabel,                 ""),
+            ("Model",                    data.Model ?? NullLabel,                             ""),
+            ("Firmware Version",         data.FirmwareVersion ?? NullLabel,                   ""),
+            ("Serial Number",            data.SerialNumber ?? NullLabel,                      ""),
+            ("Device ID",                data.DeviceId?.ToString() ?? NullLabel,              ""),
+            ("Rated Energy",             FormatNullable(data.RatedEnergyWh),                  "Wh"),
+            ("Max Charge Power (cont.)", FormatNullable(data.MaxChargeContinuousPowerW),      "W"),
+            ("Max Discharge Power (c.)", FormatNullable(data.MaxDischargeContinuousPowerW),   "W"),
+            ("Max Charge Power (peak)",  FormatNullable(data.MaxChargePeakPowerW),            "W"),
+            ("Max Discharge Power (p.)", FormatNullable(data.MaxDischargePeakPowerW),         "W"),
+            ("Average Temperature",      FormatNullable(data.AverageTemperatureC),            "°C"),
+            ("Max Temperature",          FormatNullable(data.MaxTemperatureC),                "°C"),
+            ("Voltage",                  FormatNullable(data.InstantaneousVoltageV),          "V"),
+            ("Current",                  FormatNullable(data.InstantaneousCurrentA),          "A"),
+            ("Power",                    FormatNullable(data.InstantaneousPowerW),            "W"),
+            ("Lifetime Export Energy",   data.LifetimeExportEnergyWh?.ToString() ?? NullLabel,"Wh"),
+            ("Lifetime Import Energy",   data.LifetimeImportEnergyWh?.ToString() ?? NullLabel,"Wh"),
+            ("Max Energy",               FormatNullable(data.MaxEnergyWh),                    "Wh"),
+            ("Available Energy",         FormatNullable(data.AvailableEnergyWh),              "Wh"),
+            ("State of Health",          FormatNullable(data.StateOfHealthPct),               "%"),
+            ("State of Energy",          FormatNullable(data.StateOfEnergyPct),               "%"),
+            ("Status",                   data.Status?.ToString("X8") ?? NullLabel,            ""),
+            ("Status Internal",          data.StatusInternal?.ToString("X8") ?? NullLabel,    ""),
+        });
+    }
+
+    // =========================================================================
+    // SDK display helpers
+    // =========================================================================
+
+    private const string NullLabel = "[dim]—[/]";
+
+    private static string FormatNullable(float? v)
+        => v is null ? NullLabel : v.Value.ToString("G6");
+
+    private static string FormatNullable(double? v)
+        => v is null ? NullLabel : v.Value.ToString("G10");
+
+    private void PrintModelTable(
+        string title,
+        bool hasErrors,
+        IEnumerable<(string Property, string Value, string Units)> rows)
+    {
+        AnsiConsole.WriteLine();
+
+        var table = new Table()
+            .Border(TableBorder.Rounded)
+            .BorderStyle(Style.Parse("grey"))
+            .Title($"[bold]{Markup.Escape(title)}[/]")
+            .AddColumn(new TableColumn("[bold]Property[/]"))
+            .AddColumn(new TableColumn("[bold]Value[/]").RightAligned())
+            .AddColumn(new TableColumn("[bold]Units[/]").Centered());
+
+        foreach (var (prop, value, units) in rows)
+        {
+            var isNull = value == NullLabel;
+            table.AddRow(
+                Markup.Escape(prop),
+                isNull ? NullLabel : $"[yellow]{Markup.Escape(value)}[/]",
+                string.IsNullOrEmpty(units) ? "" : $"[dim]{Markup.Escape(units)}[/]");
+        }
+
+        AnsiConsole.Write(table);
+
+        if (hasErrors)
+            AnsiConsole.MarkupLine("[yellow]⚠  Some registers could not be read (HasErrors = true). Null values above indicate missing data.[/]");
+        else
+            AnsiConsole.MarkupLine("[green]✓  All registers read successfully.[/]");
 
         PressAnyKey();
     }
