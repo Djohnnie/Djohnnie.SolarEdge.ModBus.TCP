@@ -8,6 +8,9 @@ public class Int32 : ModbusType
 
     public int Value => _value;
 
+    // SunSpec sentinel: 0x80000000 (int.MinValue) means "not implemented".
+    public override bool IsNotImplemented => _value == int.MinValue;
+
     internal void SetValue(int value)
     {
         _value = value;

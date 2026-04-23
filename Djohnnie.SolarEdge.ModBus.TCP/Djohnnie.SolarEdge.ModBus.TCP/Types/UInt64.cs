@@ -8,6 +8,9 @@ public class UInt64 : ModbusType
 
     public ulong Value => _value;
 
+    // SunSpec sentinel: 0xFFFFFFFFFFFFFFFF (ulong.MaxValue) means "not implemented".
+    public override bool IsNotImplemented => _value == ulong.MaxValue;
+
     internal void SetValue(ulong value)
     {
         _value = value;

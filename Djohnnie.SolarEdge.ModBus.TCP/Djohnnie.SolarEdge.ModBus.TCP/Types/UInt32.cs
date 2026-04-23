@@ -8,6 +8,9 @@ public class UInt32 : ModbusType
 
     public uint Value => _value;
 
+    // SunSpec sentinel: 0xFFFFFFFF (uint.MaxValue) means "not implemented".
+    public override bool IsNotImplemented => _value == uint.MaxValue;
+
     internal void SetValue(uint value)
     {
         _value = value;

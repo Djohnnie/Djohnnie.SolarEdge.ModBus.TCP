@@ -8,4 +8,5 @@ public class SunspecDefinition
     public Type Type { get; set; }
     public string Units { get; set; }
     public string Description { get; set; }
+    public ushort? ScaleFactorAddress { get; set; }
 }

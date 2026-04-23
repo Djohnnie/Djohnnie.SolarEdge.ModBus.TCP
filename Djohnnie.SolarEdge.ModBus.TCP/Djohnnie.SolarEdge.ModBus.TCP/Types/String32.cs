@@ -8,6 +8,9 @@ public class String32 : ModbusType
 
     public string Value => _value;
 
+    // SunSpec sentinel: a null-padded (empty) string means "not implemented".
+    public override bool IsNotImplemented => string.IsNullOrEmpty(_value);
+
     internal void SetValue(string value)
     {
         _value = value;

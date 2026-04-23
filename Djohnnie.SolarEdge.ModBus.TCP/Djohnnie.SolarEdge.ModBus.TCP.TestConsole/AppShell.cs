@@ -239,12 +239,26 @@ public sealed class AppShell
             else
             {
                 var displayValue = FormatValue(value, entry);
+                var isNa = displayValue == "(N/A)";
                 table.AddRow(
                     $"[grey]{addrHex}[/]",
                     Markup.Escape(name),
-                    $"[yellow]{Markup.Escape(displayValue)}[/]",
+                    isNa ? $"[dim]{Markup.Escape(displayValue)}[/]" : $"[yellow]{Markup.Escape(displayValue)}[/]",
                     $"[dim]{Markup.Escape(units)}[/]",
                     $"[dim]{Markup.Escape(desc)}[/]");
+
+                if (!isNa &&
+                    def?.ScaleFactorAddress is ushort sfAddr &&
+                    batchResult!.TryGet<ModbusType>(sfAddr, out var sfVal) &&
+                    ComputeScaledValue(value, sfVal) is double scaled)
+                {
+                    table.AddRow(
+                        "",
+                        $"[dim]  └ Scaled[/]",
+                        $"[cyan]{Markup.Escape(scaled.ToString("G6"))}[/]",
+                        $"[dim]{Markup.Escape(units)}[/]",
+                        "");
+                }
             }
         }
 
@@ -607,7 +621,7 @@ public sealed class AppShell
     // MODBUS execution helpers
     // =========================================================================
 
-    private async Task<ModbusType> ExecuteReadAsync(RegisterEntry entry)
+    private async Task<ModbusType?> ExecuteReadAsync(RegisterEntry entry)
     {
         var def = GetDefinition(entry)
             ?? throw new InvalidOperationException($"No SunSpec definition found for address 0x{entry.Address:X4}.");
@@ -615,7 +629,7 @@ public sealed class AppShell
         var method = _readMethod.MakeGenericMethod(def.Type);
         var task = (Task)method.Invoke(_client!, [entry.Address, CancellationToken.None])!;
         await task.ConfigureAwait(false);
-        return (ModbusType)((dynamic)task).Result;
+        return (ModbusType?)((dynamic)task).Result;
     }
 
     private async Task ExecuteWriteAsync(RegisterEntry entry, object value)
@@ -673,8 +687,8 @@ public sealed class AppShell
 
     private static string FormatValue(ModbusType? value, RegisterEntry? entry = null)
     {
-        if (value is null) return "(null)";
-        var raw = value.ToString() ?? "(null)";
+        if (value is null || value.IsNotImplemented) return "(N/A)";
+        var raw = value.ToString() ?? "(N/A)";
 
         if (entry?.EnumType is { } enumType && ulong.TryParse(raw, out var numeric))
         {
@@ -694,6 +708,24 @@ public sealed class AppShell
 
     private static string TruncateDescription(string desc, int maxLen = 60) =>
         desc.Length <= maxLen ? desc : desc[..maxLen].TrimEnd() + "…";
+
+    private static double? ComputeScaledValue(ModbusType? raw, ModbusType? sf)
+    {
+        if (raw is null || raw.IsNotImplemented) return null;
+        if (sf is not Djohnnie.SolarEdge.ModBus.TCP.Types.Int16 sfI16 || sfI16.IsNotImplemented) return null;
+        double rawNum = raw switch
+        {
+            Djohnnie.SolarEdge.ModBus.TCP.Types.Int16 i16   => i16.Value,
+            Djohnnie.SolarEdge.ModBus.TCP.Types.UInt16 u16  => u16.Value,
+            Djohnnie.SolarEdge.ModBus.TCP.Types.Int32 i32   => i32.Value,
+            Djohnnie.SolarEdge.ModBus.TCP.Types.UInt32 u32  => u32.Value,
+            Djohnnie.SolarEdge.ModBus.TCP.Types.UInt64 u64  => (double)u64.Value,
+            Djohnnie.SolarEdge.ModBus.TCP.Types.Acc32 a32   => a32.Value,
+            _ => double.NaN
+        };
+        if (double.IsNaN(rawNum)) return null;
+        return rawNum * Math.Pow(10, sfI16.Value);
+    }
 
     private void PressAnyKey()
     {
